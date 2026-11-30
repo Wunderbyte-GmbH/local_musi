@@ -70,7 +70,13 @@ class observer {
 
         self::update_sportsdivision($optionid);
 
-        $bookingoption = singleton_service::get_instance_of_booking_option($cmid, $optionid);
+        // The event can come from the context of another instance (e.g. while an option is moved),
+        // so the course module comes from the option.
+        $optionsettings = singleton_service::get_instance_of_booking_option_settings((int)$optionid);
+        $bookingoption = singleton_service::get_instance_of_booking_option(
+            (int)($optionsettings->cmid ?: $cmid),
+            (int)$optionid
+        );
         $settings = $bookingoption->settings;
 
         if (!empty($settings->teachers) && get_config('local_musi', 'autoaddtosubstitutionspool')) {
