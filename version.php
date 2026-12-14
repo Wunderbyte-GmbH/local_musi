@@ -35,5 +35,5 @@ $plugin->dependencies = [
     'local_wunderbyte_table' => 2026120900,
     'local_shopping_cart' => 2026120900,
     'local_entities' => 2026120300,
-    'theme_musi' => 2026120900,
+    'theme_musi' => 2026110201,
 ];
