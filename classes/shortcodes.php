@@ -81,12 +81,13 @@ class shortcodes {
 
         // If it's not set, we do nothing.
         if (empty($courseid)) {
-            return get_string('nosportsdivision', 'local_musi');
+            return self::password_warning($shortcode, $args) . get_string('nosportsdivision', 'local_musi');
         }
 
         $data = sports::get_all_sportsdivisions_data($courseid);
 
-        return $OUTPUT->render_from_template('local_musi/shortcodes_rendersportcategories', $data);
+        return self::password_warning($shortcode, $args)
+            . $OUTPUT->render_from_template('local_musi/shortcodes_rendersportcategories', $data);
     }
     /**
      * Unifiedview for List and Cards.
@@ -261,9 +262,9 @@ class shortcodes {
         if (empty($table)) {
             if (get_config('booking', 'bookingdebugmode') || $CFG->debug == DEBUG_DEVELOPER) {
                 $cmidpart = $args['id'] ? 'for cmid ' . $args['id'] : '- no booking cmid given';
-                return "Couldn't find booking instance " . $cmidpart;
+                return self::password_warning($shortcode, $args) . "Couldn't find booking instance " . $cmidpart;
             } else {
-                return get_string('norecords', 'local_wunderbyte_table');
+                return self::password_warning($shortcode, $args) . get_string('norecords', 'local_wunderbyte_table');
             }
         }
 
@@ -275,7 +276,7 @@ class shortcodes {
             ['local/shopping_cart:cashier']
         );
 
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -292,7 +293,7 @@ class shortcodes {
     public static function allcoursescards($shortcode, $args, $content, $env, $next) {
         self::fix_args($args);
         [$table, $perpage] = self::unifiedview($shortcode, $args, $content, $env, $next, true);
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -390,7 +391,7 @@ class shortcodes {
         // A grid entry is as narrow as a card and cannot host the inline pre booking pages
         // (booking | turnoffmodals) either, so it keeps using modals. See generate_table_for_cards().
         $table->viewparam = 1; // 1 = MOD_BOOKING_VIEW_PARAM_CARDS.
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -441,7 +442,7 @@ class shortcodes {
         // We override the cache, because the my cache has to be invalidated with every booking.
         $table->define_cache('mod_booking', 'mybookingoptionstable');
 
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -458,7 +459,7 @@ class shortcodes {
     public static function myfavoritescards($shortcode, $args, $content, $env, $next) {
 
         if (!wb_payment::pro_version_is_activated()) {
-            return get_string('infotext:prolicensenecessarytextandlink', 'mod_booking');
+            return self::password_warning($shortcode, $args) . get_string('infotext:prolicensenecessarytextandlink', 'mod_booking');
         }
 
         if (!get_config('booking', 'enablefavoritestoggle')) {
@@ -467,7 +468,8 @@ class shortcodes {
                 ['section' => 'modsettingbooking'],
                 'admin-enablefavoritestoggle'
             );
-            return get_string('infotext:favoritestoggleisdisabled', 'mod_booking', $settingsurl->out(false));
+            return self::password_warning($shortcode, $args)
+                . get_string('infotext:favoritestoggleisdisabled', 'mod_booking', $settingsurl->out(false));
         }
 
         self::fix_args($args);
@@ -505,7 +507,7 @@ class shortcodes {
 
         $table->set_filter_sql($fields, $from, $where, $filter, $params);
 
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -552,7 +554,7 @@ class shortcodes {
 
         $table->set_filter_sql($fields, $from, $where, $filter, $params);
 
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -612,7 +614,7 @@ class shortcodes {
 
         $table->set_filter_sql($fields, $from, $where, $filter, $params);
 
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -660,7 +662,7 @@ class shortcodes {
         // We override the cache, because the my cache has to be invalidated with every booking.
         $table->define_cache('mod_booking', 'mybookingoptionstable');
 
-        return self::generate_output($args, $table, $perpage);
+        return self::password_warning($shortcode, $args) . self::generate_output($args, $table, $perpage);
     }
 
     /**
@@ -743,7 +745,7 @@ class shortcodes {
 
         /** @var \mod_booking\output\renderer $output */
         $output = $PAGE->get_renderer('mod_booking');        // And return the rendered page showing all teachers.
-        return $output->render_allteacherspage($data);
+        return self::password_warning($shortcode, $args) . $output->render_allteacherspage($data);
     }
 
     /**
@@ -1485,5 +1487,20 @@ class shortcodes {
             return $out;
         }
         return $table->outhtml($perpage, true);
+    }
+
+    /**
+     * Warning for admins that the shortcode is used without the shortcode password of mod_booking.
+     *
+     * Shortcodes will only work with the argument "password" in a future version. Until then the
+     * shortcode is rendered as before and admins see this warning above it. mod_booking decides
+     * whether and to whom it is shown, see shortcodes_handler::missing_password_warning().
+     *
+     * @param mixed $shortcode name of the shortcode
+     * @param mixed $args arguments of the shortcode
+     * @return string the HTML of the warning, or an empty string
+     */
+    private static function password_warning($shortcode, $args): string {
+        return shortcodes_handler::missing_password_warning((string)$shortcode, is_array($args) ? $args : []);
     }
 }

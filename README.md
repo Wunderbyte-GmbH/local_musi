@@ -12,6 +12,8 @@ The documentation is in the folder [docs](docs/README.md):
   (arguments `search`, `fulltextsearchcolumns` and `priority`).
 * [Gear menu of the course shortcodes](docs/actionmenu.md): entries of the menu and the capabilities
   that open them.
+* [Shortcode password](docs/shortcodepassword.md): warning for admins when a shortcode is used without
+  the shortcode password of mod_booking.
 
 ## Installing via uploaded ZIP file ##
 
