@@ -130,4 +130,18 @@ final class shortcodes_password_warning_test extends advanced_testcase {
             $this->assertStringContainsString('/local/musi/newsletter.php', $output);
         }
     }
+
+    /**
+     * The pages of this plugin render their shortcodes as trusted: no warning there, while the same
+     * shortcode in a text shows it.
+     */
+    public function test_shortcodes_rendered_by_pages_show_no_warning(): void {
+        filter_set_global_state('shortcodes', TEXTFILTER_ON);
+        $this->setAdminUser();
+
+        $this->assertStringContainsString(self::WARNINGCLASS, format_text('[showallsports]', FORMAT_HTML));
+        $output = shortcodes_handler::render_trusted('[showallsports]', FORMAT_HTML);
+        $this->assertStringNotContainsString(self::WARNINGCLASS, $output);
+        $this->assertStringNotContainsString('[showallsports]', $output, 'The shortcode was rendered.');
+    }
 }

@@ -15,4 +15,5 @@ To give sites time to switch, nothing changes for now except for a warning:
 - Only users who can change the plugin settings (capability `moodle/site:config`) see the warning. All other users see the shortcode as before.
 - To get rid of the warning, set the shortcode password and add `password="..."` to every shortcode. Mind the shortcodes of mod_booking (`[courselist]`, `[allbookingoptions]`, ...): they already enforce the password, so as soon as it is set they show "Shortcodes are protected by passwords" instead of their content until the password is added to them.
 - The small shortcodes `[newslettersubscribe]` and `[newsletterunsubscribe]` are exempt: they only render a link, show no warning and need no password.
-- The warning comes from mod_booking, so the plugin requires mod_booking 2026121601 or later.
+- The pages of this plugin that render a shortcode themselves ("All courses" (allekurse.php), "My courses" (meinekurse.php), "My favorites" (meinefavoriten.php) and the sports page (sparten.php)) show no warning and need no password: there is no place to add it. This only holds for the shortcode of the page itself, not for shortcodes in texts shown on it.
+- The warning comes from mod_booking, so the plugin requires mod_booking 2026121602 or later.

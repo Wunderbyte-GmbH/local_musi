@@ -28,6 +28,7 @@ use local_musi\local\mycourses;
 use mod_booking\singleton_service;
 use mod_booking\booking;
 use mod_booking\booking_utils;
+use mod_booking\shortcodes_handler;
 
 require_once(__DIR__ . '/../../config.php');
 
@@ -90,18 +91,18 @@ $isresponsiblecontact = mycourses::is_responsible_contact((int) $USER->id);
 
 if ($isteacher && mycourses::is_teacher((int) $USER->id, $currentbookingid)) {
     echo html_writer::div(get_string('coursesiteach', 'local_musi'), 'h2 mt-2 mb-2 text-center');
-    echo format_text("[trainerkursekarten]", FORMAT_HTML);
+    echo shortcodes_handler::render_trusted("[trainerkursekarten]", FORMAT_HTML);
 }
 
 // Meine Kurse als Kontaktperson.
 if ($isresponsiblecontact && mycourses::is_responsible_contact((int) $USER->id, $currentbookingid)) {
     echo html_writer::div(get_string('coursesiamresponsiblefor', 'local_musi'), 'h2 mt-5 mb-2 text-center');
-    echo format_text("[kontaktpersonkursekarten]", FORMAT_HTML);
+    echo shortcodes_handler::render_trusted("[kontaktpersonkursekarten]", FORMAT_HTML);
 }
 
 // Meine Kurse.
 echo html_writer::div(get_string('coursesibooked', 'local_musi'), 'h2 mt-5 mb-2 text-center');
-echo format_text("[meinekursekarten]", FORMAT_HTML);
+echo shortcodes_handler::render_trusted("[meinekursekarten]", FORMAT_HTML);
 
 // Meine Favoriten.
 if (get_config('booking', 'enablefavoritestoggle')) {
@@ -110,7 +111,7 @@ if (get_config('booking', 'enablefavoritestoggle')) {
         get_string('myfavorites', 'local_musi'),
         'h2 mt-5 mb-2 text-center'
     );
-    echo format_text("[meinefavoriten]", FORMAT_HTML);
+    echo shortcodes_handler::render_trusted("[meinefavoriten]", FORMAT_HTML);
 }
 
 if (!empty($archivecmids)) {
@@ -147,7 +148,7 @@ if (!empty($archivecmids)) {
                         <div id='collapse-teach-cmid-$archivecmid' class='collapse'
                             aria-labelledby='coursesiteacharchive-cmid-$archivecmid' data-parent='#coursesiteacharchive'>
                             <div class='card-body'>" .
-                                format_text("[trainerkursekarten id=$archivecmid lazy=1]", FORMAT_HTML)
+                                shortcodes_handler::render_trusted("[trainerkursekarten id=$archivecmid lazy=1]", FORMAT_HTML)
                             . "</div>
                         </div>
                     </div>";
@@ -192,7 +193,7 @@ if (!empty($archivecmids)) {
                             aria-labelledby='coursesiamresponsibleforarchive-cmid-$archivecmid'
                             data-parent='#coursesiamresponsibleforarchive'>
                             <div class='card-body'>" .
-                                format_text("[kontaktpersonkursekarten id=$archivecmid lazy=1]", FORMAT_HTML)
+                                shortcodes_handler::render_trusted("[kontaktpersonkursekarten id=$archivecmid lazy=1]", FORMAT_HTML)
                             . "</div>
                         </div>
                     </div>";
@@ -229,7 +230,7 @@ if (!empty($archivecmids)) {
                     <div id='collapse-booked-cmid-$archivecmid' class='collapse'
                         aria-labelledby='coursesibookedarchive-cmid-$archivecmid' data-parent='#coursesibookedarchive'>
                         <div class='card-body'>" .
-                            format_text("[meinekursekarten id=$archivecmid lazy=1]", FORMAT_HTML)
+                            shortcodes_handler::render_trusted("[meinekursekarten id=$archivecmid lazy=1]", FORMAT_HTML)
                         . "</div>
                     </div>
                 </div>";

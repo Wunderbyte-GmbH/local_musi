@@ -24,6 +24,7 @@
  */
 
 use local_musi\task\add_sports_division;
+use mod_booking\shortcodes_handler;
 
 // phpcs:ignore moodle.Files.RequireLogin.Missing
 require_once(__DIR__ . '/../../config.php');
@@ -49,6 +50,6 @@ $PAGE->set_pagelayout('base');
 $PAGE->add_body_class('local_musi-sparten');
 echo $OUTPUT->header();
 echo "<div style='margin-left: 3%'>";
-echo format_text("[sparten]", FORMAT_HTML);
+echo shortcodes_handler::render_trusted("[sparten]", FORMAT_HTML);
 echo "</div>";
 echo $OUTPUT->footer();

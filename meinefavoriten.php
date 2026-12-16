@@ -23,6 +23,8 @@
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use mod_booking\shortcodes_handler;
+
 require_once(__DIR__ . '/../../config.php');
 
 // No guest autologin.
@@ -48,6 +50,6 @@ echo $OUTPUT->header();
 
 echo "<div class='text-center h1'>$title</div>";
 
-echo format_text("[meinefavoriten]", FORMAT_HTML);
+echo shortcodes_handler::render_trusted("[meinefavoriten]", FORMAT_HTML);
 
 echo $OUTPUT->footer();

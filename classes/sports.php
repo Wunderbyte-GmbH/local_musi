@@ -25,6 +25,7 @@ use local_wunderbyte_table\local\customfield\wbt_field_controller_info;
 use mod_booking\customfield\booking_handler;
 use moodle_exception;
 use HTMLPurifier_Exception;
+use mod_booking\shortcodes_handler;
 
 /**
  * Helper functions for payment stuff.
@@ -206,8 +207,9 @@ class sports {
                         'emailstring' => $mailstrings['emailstring'] ?? null,
                         'description' => $description,
                         'id' => $cmid,
-                        'table' => $print ? format_text('[allekurseliste sort=1 search=1 lazy=1 requirelogin=false category="' .
-                            $sport . '"]') : null,
+                        'table' => $print ? shortcodes_handler::render_trusted(
+                            '[allekurseliste sort=1 search=1 lazy=1 requirelogin=false category="' . $sport . '"]'
+                        ) : null,
                     ];
                 }
             }
