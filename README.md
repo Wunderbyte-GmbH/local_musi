@@ -10,6 +10,8 @@ The documentation is in the folder [docs](docs/README.md):
 
 * [Search in the course shortcodes](docs/search.md): searched columns and order of the search results
   (arguments `search`, `fulltextsearchcolumns` and `priority`).
+* [Gear menu of the course shortcodes](docs/actionmenu.md): entries of the menu and the capabilities
+  that open them.
 
 ## Installing via uploaded ZIP file ##
 

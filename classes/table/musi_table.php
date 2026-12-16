@@ -1226,38 +1226,9 @@ class musi_table extends bookingoptions_wbtable {
      */
     public function col_action($values) {
         global $USER;
-        if (get_config('local_musi', 'musicachebookingoptionsettings')) {
-            $cache = cache::make('mod_booking', 'bookingoptionsettings');
-            $cachekey = $values->id;
-            $bocache = $cache->get($cachekey);
-            $lang = current_language();
-            $bokey = "cachecolaction$lang";
 
-            // This is our fast way out.
-            // We store a user specific cache in the booking answer.
-            if (
-                !empty($bocache)
-                && isset($bocache->{$bokey}[$USER->id])
-            ) {
-                // Cache contains only the menu HTML (no star toggle).
-                // Add the star fresh so it always reflects the current state.
-                $cachedhml = $bocache->{$bokey}[$USER->id];
-                if (isloggedin() && !isguestuser() && $this->showfavoritestoggle) {
-                    $isfavorite = booking_option::user_has_favorite($USER->id, $values->id);
-                    $favoritestoggle = $this->render_toggle_favorite_action_button(
-                        $values->id,
-                        $USER->id,
-                        $isfavorite,
-                        'text-primary',
-                    );
-                    $cachedhml = '<div class="d-flex align-items-center justify-content-end">' .
-                        $favoritestoggle . $cachedhml .
-                    '</div>';
-                }
-                return $cachedhml;
-            }
-        }
-
+        // The menu is not cached. What a user sees in it depends on roles and capabilities, which change
+        // independently of the booking option, so a cache per option and user would show an outdated menu.
         $booking = singleton_service::get_instance_of_booking_by_bookingid($values->bookingid);
 
         $data = new stdClass();
@@ -1275,133 +1246,112 @@ class musi_table extends bookingoptions_wbtable {
 
         $data->userid = $buyforuser->id;
 
-        // Get the URL to edit the option.
-        if (!empty($values->id)) {
-            $bosettings = singleton_service::get_instance_of_booking_option_settings($values->id, $values);
-            if (!empty($bosettings)) {
-                $context = context_module::instance($bosettings->cmid);
+        $data->showcancel = null;
+        $data->showundocancel = null;
 
-                // ONLY users with the mod/booking:updatebooking capability can edit options or designated teachers.
-                $allowedit = (
-                    has_capability('mod/booking:updatebooking', $context)
-                    || (has_capability('mod/booking:editownoption', $context) && booking_check_if_teacher($values))
-                    || (has_capability('mod/booking:limitededitownoption', $context) && booking_check_if_teacher($values))
-                );
-                if ($allowedit) {
-                    if (isset($bosettings->editoptionurl)) {
-                        // Get the URL to edit the option.
-                        $data->editoptionurl = $this->add_return_url($bosettings->editoptionurl);
-                    }
+        $bosettings = empty($values->id)
+            ? null
+            : singleton_service::get_instance_of_booking_option_settings($values->id, $values);
+
+        if (!empty($bosettings->cmid)) {
+            // NOTE: The options of a shortcode can come from different booking instances,
+            // so the context is always the one of the booking option of this row.
+            $context = context_module::instance($bosettings->cmid);
+
+            // The same rules as in the menu of view.php (bookingoptions_wbtable::col_action of mod_booking).
+            // "Own" means: the user is a teacher of the option.
+            $canupdate = has_capability('mod/booking:updatebooking', $context);
+            $isteacher = booking_check_if_teacher($values);
+            $islimitededitor = $isteacher && has_capability('mod/booking:limitededitownoption', $context);
+            $canviewreports = has_capability('mod/booking:viewreports', $context);
+
+            // Edit the booking option.
+            $allowedit = $canupdate || $islimitededitor
+                || ($isteacher && has_capability('mod/booking:editownoption', $context));
+            if ($allowedit && isset($bosettings->editoptionurl)) {
+                $data->editoptionurl = $this->add_return_url($bosettings->editoptionurl);
+            }
+
+            // Send e-mail to all booked users.
+            $allowsendmail = get_config('booking', 'teachersallowmailtobookedusers') && (
+                $canupdate || $islimitededitor
+                || ($isteacher && has_capability('mod/booking:sendmailownoption', $context))
+            );
+            if ($allowsendmail) {
+                $mailtolink = booking_option::get_mailto_link_for_partipants($values->id);
+                if (!empty($mailtolink)) {
+                    $data->sendmailtoallbookedusers = true;
+                    $data->mailtobookeduserslink = $mailtolink;
                 }
+            }
 
-                // Send e-mail to all booked users menu entry.
-                $allowsendmailtoallbookedusers = (
-                    get_config('booking', 'teachersallowmailtobookedusers') && (
-                        has_capability('mod/booking:updatebooking', $context) ||
-                        (has_capability('mod/booking:sendmailownoption', $context) && booking_check_if_teacher($values)) ||
-                        (has_capability('mod/booking:limitededitownoption', $context) && booking_check_if_teacher($values))
-                    )
-                );
-                if ($allowsendmailtoallbookedusers) {
-                    $mailtolink = booking_option::get_mailto_link_for_partipants($values->id);
-                    if (!empty($mailtolink)) {
-                        $data->sendmailtoallbookedusers = true;
-                        $data->mailtobookeduserslink = $mailtolink;
-                    }
+            // The simplified availability menu.
+            if ($allowedit && has_capability('local/musi:editavailability', $context)) {
+                $data->editavailability = true;
+            }
+
+            // Manage bookings and Bookings tracker.
+            $canmanagebookings = $canviewreports || $canupdate || $islimitededitor
+                || ($isteacher && has_capability('mod/booking:managebookingsownoption', $context));
+            if ($canmanagebookings && isset($bosettings->manageresponsesurl)) {
+                $data->manageresponsesurl = $bosettings->manageresponsesurl;
+                if (get_config('booking', 'bookingstracker')) {
+                    $data->bookingstrackerurl = $bosettings->bookingstrackerurl;
                 }
+            }
 
-                // The simplified availability menu.
-                $alloweditavailability = (
-                    has_capability('local/musi:editavailability', $context) &&
-                    (has_capability('mod/booking:updatebooking', $context) ||
-                    (has_capability('mod/booking:editownoption', $context) && booking_check_if_teacher($values)) ||
-                    (has_capability('mod/booking:limitededitownoption', $context) && booking_check_if_teacher($values)))
-                );
-                if ($alloweditavailability) {
-                    $data->editavailability = true;
-                }
+            // Teacher substitutions (optiondates-teachers-report).
+            // The capabilities are the ones that optiondates_teachers_report.php itself requires.
+            $caneditteachers = $canviewreports || $canupdate || $islimitededitor
+                || ($isteacher && has_capability('mod/booking:editteachersownoption', $context));
+            if ($caneditteachers && isset($bosettings->optiondatesteachersurl)) {
+                $data->optiondatesteachersurl = $bosettings->optiondatesteachersurl;
+            }
 
-                $canviewreports = (
-                    has_capability('mod/booking:viewreports', $context)
-                    || (has_capability('mod/booking:limitededitownoption', $context) && booking_check_if_teacher($values))
-                    || has_capability('mod/booking:updatebooking', $context)
-                    || (has_capability('mod/booking:managebookingsownoption', $context) && booking_check_if_teacher($values))
-                );
+            // Duplicate the booking option. The form opens on a new option (-1) and copies this one.
+            $canduplicate = $canupdate
+                || ($isteacher && has_capability('mod/booking:duplicateownoption', $context));
+            if ($canduplicate) {
+                $duplicateurl = new moodle_url('/mod/booking/editoptions.php', [
+                    'id' => $bosettings->cmid,
+                    'optionid' => -1,
+                    'copyoptionid' => $values->id,
+                    'returnto' => 'url',
+                    'returnurl' => $this->baseurl->out(),
+                ]);
+                $data->duplicateoptionurl = $duplicateurl->out(false);
+            }
 
-                // If the user has no capability to editoptions, the URLs will not be added.
-                if ($canviewreports) {
-                    if (isset($bosettings->manageresponsesurl)) {
-                        // Get the URL to manage responses (answers) for the option.
-                        $data->manageresponsesurl = $bosettings->manageresponsesurl;
-                        if (get_config('booking', 'bookingstracker')) {
-                            // Get the URL for the bookingstracker report.
-                            $data->bookingstrackerurl = $bosettings->bookingstrackerurl;
-                        }
-                    }
-
-                    if (isset($bosettings->optiondatesteachersurl)) {
-                        // Get the URL for the optiondates-teachers-report.
-                        $data->optiondatesteachersurl = $bosettings->optiondatesteachersurl;
-                    }
-                }
+            // Cancel the booking option.
+            if (has_capability('local/shopping_cart:cashier', $context)) {
+                // Cashiers cancel the shopping cart way (with credits), no matter if there is a price.
+                $this->add_cancel_link_for_cashier($data, $values);
+            } else if (
+                $isteacher
+                && has_capability('mod/booking:cancelownoption', $context)
+                && !$this->option_has_price((int)$values->id)
+            ) {
+                // In the M:USI lists, teachers may only cancel their own options when nobody paid for them:
+                // an option with a price is cancelled by cashiers only, as the money has to be given back.
+                $this->add_cancel_link_without_price($data, $values);
             }
         }
 
-        if (has_capability('local/shopping_cart:cashier', $context)) {
-            // If booking option is already cancelled, we want to show the "undo cancel" button instead.
-            if ($values->status == 1) {
-                $data->showundocancel = true;
-                $data->undocancellink = html_writer::link(
-                    '#',
-                    '<i class="fa fa-undo fa-fw" aria-hidden="true"></i> ' .
-                    get_string('undocancelthisbookingoption', 'mod_booking'),
-                    [
-                        'class' => 'dropdown-item undocancelallusers',
-                        'data-id' => $values->id,
-                        'data-componentname' => 'mod_booking',
-                        'data-area' => 'option',
-                        'onclick' =>
-                            "require(['mod_booking/confirm_cancel'], function(init) {
-                                init.init('" . $values->id . "', '" . $values->status . "');
-                            });",
-                    ]
-                );
-            } else {
-                // Else we show the default cancel button.
-                // We do NOT set $data->undocancel here.
-                $data->showcancel = true;
-                $data->cancellink = html_writer::link(
-                    '#',
-                    '<i class="fa fa-ban fa-fw" aria-hidden="true"></i> ' .
-                    get_string('cancelallusers', 'mod_booking'),
-                    [
-                        'class' => 'dropdown-item cancelallusers',
-                        'data-id' => $values->id,
-                        'data-componentname' => 'mod_booking',
-                        'data-area' => 'option',
-                        'onclick' =>
-                            "require(['local_shopping_cart/menu'], function(menu) {
-                                menu.confirmCancelAllUsersAndSetCreditModal('" . $values->id . "', 'mod_booking', 'option');
-                            });",
-                    ]
-                );
-            }
-        } else {
-            $data->showcancel = null;
-            $data->showundocancel = null;
-        }
+        // The gear is only rendered when the menu has at least one entry.
+        $data->showmenu = !empty($data->editoptionurl)
+            || !empty($data->sendmailtoallbookedusers)
+            || !empty($data->editavailability)
+            || !empty($data->manageresponsesurl)
+            || !empty($data->optiondatesteachersurl)
+            || !empty($data->duplicateoptionurl)
+            || !empty($data->showcancel)
+            || !empty($data->showundocancel);
 
         /** @var \local_musi\output\renderer $output */
         $output = singleton_service::get_renderer('local_musi');
         $html = $output->render_musi_bookingoption_menu($data);
 
-        // Cache only the menu HTML — never the star toggle (user-specific, must be fresh).
-        if (get_config('local_musi', 'musicachebookingoptionsettings') && !empty($bocache)) {
-            $bocache->{$bokey}[$USER->id] = $html;
-            $cache->set($cachekey, $bocache);
-        }
-
-        // Prepend the star toggle after caching so it is never stored in the cache.
+        // Prepend the star toggle.
         // Wrap both in a flex container so star and gear appear side by side.
         if (isloggedin() && !isguestuser() && $this->showfavoritestoggle) {
             $isfavorite = booking_option::user_has_favorite($USER->id, $values->id);
@@ -1415,6 +1365,103 @@ class musi_table extends bookingoptions_wbtable {
         }
 
         return $html;
+    }
+
+    /**
+     * Whether a booking option costs something: one of its price categories has a price above zero.
+     * The price category of the current user does not matter - a teacher may have a free category
+     * while the participants paid.
+     *
+     * @param int $optionid
+     * @return bool
+     */
+    private function option_has_price(int $optionid): bool {
+        foreach (price::get_prices_from_cache_or_db('option', $optionid) as $price) {
+            if ((float)(((array)$price)['price'] ?? 0) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Adds the menu entry for cashiers to cancel a booking option (or to undo the cancelling).
+     * Cancelling goes the shopping cart way, so the booked users get their credits.
+     *
+     * @param stdClass $data the data for the menu template
+     * @param object $values the record of the booking option
+     * @return void
+     */
+    private function add_cancel_link_for_cashier(stdClass $data, $values): void {
+        // If booking option is already cancelled, we want to show the "undo cancel" button instead.
+        if ($values->status == 1) {
+            $data->showundocancel = true;
+            $data->undocancellink = html_writer::link(
+                '#',
+                '<i class="fa fa-undo fa-fw" aria-hidden="true"></i> ' .
+                get_string('undocancelthisbookingoption', 'mod_booking'),
+                [
+                    'class' => 'dropdown-item undocancelallusers',
+                    'data-id' => $values->id,
+                    'data-componentname' => 'mod_booking',
+                    'data-area' => 'option',
+                    'onclick' =>
+                        "require(['mod_booking/confirm_cancel'], function(init) {
+                            init.init('" . $values->id . "', '" . $values->status . "');
+                        });",
+                ]
+            );
+            return;
+        }
+        // Else we show the default cancel button.
+        $data->showcancel = true;
+        $data->cancellink = html_writer::link(
+            '#',
+            '<i class="fa fa-ban fa-fw" aria-hidden="true"></i> ' .
+            get_string('cancelallusers', 'mod_booking'),
+            [
+                'class' => 'dropdown-item cancelallusers',
+                'data-id' => $values->id,
+                'data-componentname' => 'mod_booking',
+                'data-area' => 'option',
+                'onclick' =>
+                    "require(['local_shopping_cart/menu'], function(menu) {
+                        menu.confirmCancelAllUsersAndSetCreditModal('" . $values->id . "', 'mod_booking', 'option');
+                    });",
+            ]
+        );
+    }
+
+    /**
+     * Adds the menu entry to cancel a booking option without a price (or to undo the cancelling)
+     * with the confirmation modal of mod_booking. The modal checks the capability again on submit.
+     *
+     * @param stdClass $data the data for the menu template
+     * @param object $values the record of the booking option
+     * @return void
+     */
+    private function add_cancel_link_without_price(stdClass $data, $values): void {
+        $iscancelled = $values->status == 1;
+        $link = html_writer::link(
+            '#',
+            '<i class="fa ' . ($iscancelled ? 'fa-undo' : 'fa-ban') . ' fa-fw" aria-hidden="true"></i> ' .
+            get_string($iscancelled ? 'undocancelthisbookingoption' : 'cancelthisbookingoption', 'mod_booking'),
+            [
+                'class' => 'dropdown-item ' . ($iscancelled ? 'undocancelownoption' : 'cancelownoption'),
+                'data-id' => $values->id,
+                'onclick' =>
+                    "require(['mod_booking/confirm_cancel'], function(init) {
+                        init.init('" . (int)$values->id . "', '" . (int)$values->status . "');
+                    }); return false;",
+            ]
+        );
+        if ($iscancelled) {
+            $data->showundocancel = true;
+            $data->undocancellink = $link;
+        } else {
+            $data->showcancel = true;
+            $data->cancellink = $link;
+        }
     }
 
     /**

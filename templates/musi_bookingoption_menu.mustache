@@ -33,6 +33,8 @@
         "editoptionurl" : "URL",
         "manageresponsesurl" : "URL",
         "optiondatesteachersurl" : "URL",
+        "duplicateoptionurl" : "URL",
+        "showmenu" : true,
         "showundocancel" : true,
         "undocancellink" : "URL",
         "showcancel" : true,
@@ -40,7 +42,8 @@
     }
 }}
 
-{{#optiondatesteachersurl}}
+{{! The gear is shown when the menu has at least one entry (showmenu), not only with a certain entry. }}
+{{#showmenu}}
 <div id="coltextlink-dropdown" class="dropdown">
   <button class="btn btn-white dropdown-toggle mt-1" type="button" id="dropdownMenuButton" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="{{#str}} actions {{/str}}">
     <i class="fa fa-gear" aria-label="{{#str}} actions {{/str}}" aria-hidden="true"></i>
@@ -52,6 +55,11 @@
         <i class="fa fa-edit fa-fw" aria-hidden="true"></i> {{#str}} editbookingoption, mod_booking {{/str}}
       </a>
       {{/editoptionurl}}
+      {{#duplicateoptionurl}}
+      <a class="dropdown-item duplicateoption" href="{{duplicateoptionurl}}" target="_self">
+        <i class="fa fa-copy fa-fw" aria-hidden="true"></i> {{#str}} duplicatebookingoption, mod_booking {{/str}}
+      </a>
+      {{/duplicateoptionurl}}
       {{#sendmailtoallbookedusers}}
       <a class="dropdown-item sendmailtoallbookedusers" href="{{mailtobookeduserslink}}" target="_self">
         <i class="fa fa-envelope fa-fw" aria-hidden="true"></i> {{#str}} sendmailtoallbookedusers, mod_booking {{/str}}
@@ -81,7 +89,7 @@
       {{/optiondatesteachersurl}}
   </div>
 </div>
-{{/optiondatesteachersurl}}
+{{/showmenu}}
 
 {{#js}}
     require(['local_musi/easyavailabilitymodal'], function(fn) {
